@@ -7,6 +7,12 @@ const authMiddleware = require('./middleware/auth');
 
 require('dotenv').config();
 
+// Optional override for machines where Node cannot resolve Atlas SRV records.
+if (process.env.MONGO_DNS_SERVERS) {
+    const servers = process.env.MONGO_DNS_SERVERS.split(',').map(value => value.trim());
+    require('node:dns').setServers(servers);
+}
+
 // Import Models
 const User = require('./models/user');
 const MapGraph = require('./models/Map'); 
