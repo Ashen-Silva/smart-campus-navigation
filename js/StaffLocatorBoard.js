@@ -15,7 +15,7 @@ class StaffLocatorBoard {
                 headers['Authorization'] = `Bearer ${token}`;
             }
             
-            const response = await fetch('http://localhost:5000/api/staff', { headers });
+            const response = await fetch('/api/staff', { headers });
             
             if (!response.ok) {
                 throw new Error("Failed to fetch staff data");
@@ -71,7 +71,7 @@ class StaffLocatorBoard {
 
         try {
             const token = localStorage.getItem('token');
-            const response = await fetch(`http://localhost:5000/api/staff/${staffId}/location`, {
+            const response = await fetch(`/api/staff/${staffId}/location`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json',

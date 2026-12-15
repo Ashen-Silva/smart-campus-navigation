@@ -1,11 +1,10 @@
+require('dotenv').config();
+
 const express = require('express');
 const mongoose = require('mongoose');
-const cors = require('cors');
 const jwt = require('jsonwebtoken');
 const bcrypt = require('bcrypt'); // Added for checking hashed passwords
 const authMiddleware = require('./middleware/auth');
-
-require('dotenv').config();
 
 // Optional override for machines where Node cannot resolve Atlas SRV records.
 if (process.env.MONGO_DNS_SERVERS) {
@@ -23,13 +22,19 @@ const staffRoutes = require('./routes/staffRoutes');
 const authRoutes = require('./routes/authRoutes'); // ADDED: Import the new auth file
 
 const app = express();
-app.use(cors());
 app.use(express.json());
 
-// 1. Connect to the Database
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log('✅ Connected to MongoDB Atlas'))
-  .catch(err => console.error('❌ Database connection error:', err));
+const path = require('node:path');
+app.use('/js', express.static(path.join(__dirname, 'js')));
+for (const file of ['index.html', 'app.js', 'style.css', 'manifest.json', 'sw.js',
+                    'icon-192.png', 'icon-512.png']) {
+  app.get('/' + file, (req, res) => res.sendFile(path.join(__dirname, file)));
+}
+app.get('/', (req, res) => res.sendFile(path.join(__dirname, 'index.html')));
+app.get('/api/health', (req, res) => {
+  const ready = mongoose.connection.readyState === 1;
+  res.status(ready ? 200 : 503).json({ ready });
+});
 
 // ==========================================
 // API ROUTES
@@ -92,8 +97,20 @@ app.post('/api/login', async (req, res) => {
     }
 });
 
-// 3. Start the Server
-const PORT = process.env.PORT || 3000;
-app.listen(PORT, () => {
-    console.log(`🚀 Server running on http://localhost:${PORT}`);
-});
+async function start() {
+  if (!process.env.MONGO_URI || !process.env.JWT_SECRET?.trim()) {
+    throw new Error('Set MONGO_URI and JWT_SECRET in .env');
+  }
+  await mongoose.connect(process.env.MONGO_URI, {
+    serverSelectionTimeoutMS: 10000
+  });
+  const port = Number(process.env.PORT || 3000);
+  return app.listen(port, () => console.log('http://localhost:' + port));
+}
+if (require.main === module) {
+  start().catch(err => {
+    console.error('Startup failed', err.name + ':', err.message);
+    process.exitCode = 1;
+  });
+}
+module.exports = app;
