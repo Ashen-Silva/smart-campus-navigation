@@ -1,11 +1,11 @@
 # Smart Campus Navigator | Team MemoryLeak
 ## Workload division for the University of Moratuwa OOP project
 
-**Four phases · Five contributors · Twenty work packages**
+**Four phases · Five contributors · Twenty work packages with a campus mapping track**
 
 The goal is a demo that another student can run, with trustworthy directions and staff privacy that works from the screen through to the database. Each person owns implementation, tests and a short viva explanation for their part.
 
-[Phase 1](#phase-1) · [Phase 2](#phase-2) · [Phase 3](#phase-3) · [Phase 4](#phase-4) · [Final demo](#demo) · [Backlog](#backlog)
+[Phase 1](#phase-1) · [Phase 2](#phase-2) · [Phase 3](#phase-3) · [Phase 4](#phase-4) · [Map survey](#map-survey) · [Map tools](#map-tools) · [Map UI](#map-ui) · [Map tests](#map-tests) · [Final demo](#demo) · [Backlog](#backlog)
 
 | Member | 1 · Working baseline | 2 · Correctness | 3 · Connected features | 4 · Release evidence |
 |---|---|---|---|---|
@@ -15,11 +15,13 @@ The goal is a demo that another student can run, with trustworthy directions and
 | **Akash** | K1 Map startup and GPS | K2 One route renderer | K3 Mode changes, ETA and staff destinations | K4 Offline shell and device checks |
 | **Dinol** | D1 Safe demo data and staff board | D2 Staff permissions and privacy | D3 Staff controls and freshness | D4 API tests and data diagrams |
 
+**Where to start on mapping** — Each phase ends with a five-person map table. Read [field procedure](#map-survey) and [one-time setup](#map-tools) before changing coordinates. For the pilot, finish the original C1 audit first, then migrate the data, then survey. The map tables extend the original tasks.
+
 **Planning assumption.** These assignments follow file boundaries. No prior individual expertise or commit history was assumed. Allow roughly 2, 3, 3 and 2 focused sessions per person respectively. Schedule the field visit early. If the survey takes longer, pair Akash with Achira and let Ashen handle the offline smoke test. Keep ownership clear even when pairing.
 
 ### Before editing the linked repository
 
-1. Ashen confirms the shared repository and default branch. Everyone starts from the same revision. Compare the files below with that revision first. The reviewed copy had no Git metadata.
+1. Ashen confirms the shared repository and default branch. Everyone starts from the same revision. Compare the files below with that revision first. The map pilot starts from the existing browser graph on the shared revision.
 2. Use one branch per package, such as `phase-2/achira-back-gate`. Work in parallel within a phase. Open a pull request with the package ID, files changed, test results and one screenshot or response example where relevant.
 3. Review in a circle. Ashen reviews Dinol, Dinol reviews Nivini, Nivini reviews Akash, Akash reviews Achira, and Achira reviews Ashen. Run the combined checks after merging.
 4. Use fictional staff and a disposable database. Keep secrets, exact personal locations and real staff records out of screenshots, commits and test fixtures.
@@ -30,9 +32,9 @@ The goal is a demo that another student can run, with trustworthy directions and
 |---|---|
 | Paths | All paths below are relative to the repository root. **New** means create the file. Search by method name because line numbers will move. |
 | Browser | Keep the existing classic script tags. Nivini owns `index.html` and `style.css` except Dinol's `#tab-staff` block and Akash's `#tab-map` block and service worker registration. Ashen owns `app.js` and dependency files. |
-| Map | Achira owns `CampusData.js`, `CampusEdge.js`, `CampusGraph.js` and `MapManager._buildGraph()`. Akash owns the remaining map methods and `MapSearch.js`. Coordinate the single shared file before merging. |
+| Map | Ashen maintains the map build scripts and regenerates `js/CampusData.js`. Achira owns the source point and path layers, `CampusEdge.js`, `CampusGraph.js` and `MapManager._buildGraph()`. Akash owns the remaining map methods and `MapSearch.js`. Nivini owns the building layer and the search changes in N3. Coordinate shared file edits before merging. |
 | Location IDs | Use strings throughout. `"0"` is University Grounds, `"6"` is Library, `"21"` is Main Gate, `"23"` is Back Gate. IDs starting with `road_node_` are internal. CSE shares `"9"` with Sumanadasa. |
-| Data | For this release, use `js/CampusData.js` for routing and named places. Directory entries enrich those IDs. MongoDB stores accounts and staff. Do not mix IDs from the separate seeded map into the browser graph. |
+| Data | Edit `data/campus/*.geojson` after migration. The generated `js/CampusData.js` supplies routing, named places and footprints. Directory entries enrich those IDs. MongoDB stores accounts and staff. Do not mix IDs from the separate seeded map into the browser graph. |
 | Accounts | Guest is a browser mode. Public signup always creates a student. Staff accounts have one linked `staffId`. Admin accounts are provisioned separately. Students can read public profiles. Only the linked staff member controls their location and privacy. Admin can reset stale statuses while preserving privacy. |
 | Example code | Paste complete blocks only at the indicated locations. Method fragments belong inside the named class. Replace old handlers to avoid double execution. The examples are implementation guidance. They do not change the repository. |
 
@@ -150,7 +152,7 @@ module.exports = function loadGraph() {
       manager.graph = new CampusGraph();
       manager._buildGraph();
       return { graph: manager.graph, places: window.campusPlaces,
-               paths: window.campusPaths, CampusGraph, CampusEdge, CampusNode };
+               paths: window.campusPaths, buildings: window.campusBuildings, CampusGraph, CampusEdge, CampusNode };
     })()
   `, context);
 };
@@ -229,6 +231,20 @@ console.log('Demo profile ready', profile.id);
 - [ ] Change both staff fetches to relative URLs. Use `fetch('/api/staff')` for public profiles. For writes use `'/api/staff/' + encodeURIComponent(staffId) + '/location'`. Render staff fields using `textContent`. Distinguish an empty list from an unavailable API.
 
 **Done when** running `npm run seed:demo` twice creates one fictional profile and leaves unrelated demo records unchanged. **Handoff** Send Ashen the seed structure and Nivini a sample public response without credentials.
+
+### Map work 1 of 4 — Establish the survey and editing workflow
+
+Start with **Main Gate (21) → Library (6)**. Include both approaches and the actual public door. Survey **Back Gate (23)** separately. Plan one extra paired field session and one integration session for the pilot. Expand to the other destinations in batches only after a second person can repeat this process.
+
+| Owner | Work alongside the original task | Deliverable and review |
+|---|---|---|
+| Ashen · A1 | Create the two [map tools](#map-tools), run the one-time migration on a clean branch, then run the build and check. | Commit the three source layers, scripts and generated JS together. Achira checks 184 points and 192 paths. |
+| Nivini · N1 | Prepare `docs/place-register.md` with ID, official label, aliases, public door, sign text and verification status. Keep existing IDs even if coordinates move. | Match all 24 destinations, including CSE at node 9. Review with Dinol. |
+| Achira · C1 | Save the original graph audit before migration. Mark the gate, route choices, crossings, changes of level and disconnected sections on a working copy. | Give Akash a survey route and the IDs to inspect. Repeat C1 after migration. |
+| Akash · K1 | Capture current desktop and phone screenshots at zoom 17 and 19. Mark decorative map layers separately from the routing graph. | Give Nivini a list of overlapping labels, misleading lines and markers that appear inside buildings. |
+| Dinol · D1 | Prepare `docs/map-observations.md` using the [field template](#map-survey). Record source permissions and ensure all sheets omit personal location data. | Check one sample observation with Ashen. Keep staff records out of map files. |
+
+**Map checkpoint** — On the pilot branch run the graph audit before and after the conversion. Named IDs, endpoint pairs and the known Back Gate failure should match. Coordinate order must be correct. Keep unverified paths labelled unknown. Merge the C3 access handling and K3 styling with the new data before presenting the map to users.
 
 **Phase 1 exit check** — Everyone can start the app. The team has a baseline graph report, safe demo data, working guest map and searchable destinations. The known connectivity failure is recorded.
 
@@ -325,7 +341,7 @@ enter({ token = null, role, staffId = null }) {
 
 ### C2 · Achira — Reconnect Back Gate with field evidence
 
-**Edit** `js/CampusData.js`. **New** `docs/path-survey.md`.
+**Edit** `data/campus/points.geojson` and `data/campus/paths.geojson`. **New** `docs/path-survey.md`.
 
 - [ ] In the audit, find the component attached to `"23"` via `road_node_46`. Walk from Back Gate toward the connected paths with Akash. Check the junction from both directions. Do not connect the nearest coordinate across a wall, fence or closed gate.
 - [ ] Use this table for each checked segment. Keep photos free of identifiable people. Record campus restrictions, stairs, entrance access, ramps, slope concerns and surface condition.
@@ -334,15 +350,7 @@ enter({ token = null, role, staffId = null }) {
 |---|---|---|---|---|---|
 | `23` | `road_node_46` | Existing data link | Pending survey | — | Check gate and next junction |
 
-- [ ] Add verified bends as new unique `road_node_...` entries in `window.campusPlaces`. Add a single pair per two-way connection in `window.campusPaths`. The graph already creates the reverse. The following is a **shape example only**. Substitute field data and omit the example placeholders.
-
-```js
-// Place object in window.campusPlaces
-{ id: "road_node_NEW", name: "", aliases: [], lat: measuredLat, lng: measuredLng, info: "" }
-// Two entries in window.campusPaths, replacing an old segment if subdividing it
-["existing_A", "road_node_NEW"],
-["road_node_NEW", "existing_B"]
-```
+- [ ] Use the [GeoJSON procedure](#map-survey). Draw bends as LineString vertices and actual junctions as new road points. Split incident lines at each junction, then run `node tools/build-map.cjs`. The graph creates the reverse link. Keep source files and generated output together.
 
 - [ ] Run the C1 audit. Compare the displayed route against the walked path. If the gate is genuinely unusable, document the restriction, mark it unavailable in the planner and explicitly test that condition. Keep it visible in the audit.
 
@@ -434,6 +442,20 @@ AcademicStaffSchema.methods.getPublicProfile = function () {
 
 **Done when** turning privacy on hides the location in both list and detail responses. Turning it off leaves the location unknown. Students and unrelated staff cannot edit it. **Handoff** Give Nivini a fictional public, private and expired profile to check.
 
+### Map work 2 of 4 — Survey, draw and review the pilot
+
+Walk in pairs using the [survey and QGIS instructions](#map-survey). Record the date and source for every change. Keep existing features beyond the pilot in the source layers.
+
+| Owner | Field and editing work | Deliverable and review |
+|---|---|---|
+| Ashen · A2 | Check the proposed edits against current IDs. Coordinate a single merge of points, paths and buildings before rebuilding. | Review changed counts and a small diff of endpoint IDs. Reject unexplained deletions. |
+| Nivini · N2 | With Dinol, identify the public Library entrance and signs. Draw the verified footprint and capture alternate names. | Own `buildings.geojson`. Give Achira the door coordinates and ID before connecting paths. |
+| Achira · C2 | With Akash, walk the pilot and Back Gate approaches. Edit `points.geojson` and `paths.geojson`. Split at actual junctions and changes of access. | Snap line endpoints to reviewed points. Record a missing or closed connection explicitly in the survey. |
+| Akash · K2 | Independently trace major bends, crossings and stair segments. Compare each route on the map against the direction walked. | Annotate `docs/path-survey.md` with segment IDs, screenshots and corrections. Send geometry changes to Achira. |
+| Dinol · D2 | Check public entry hours, barriers and door IDs with Nivini. Reconcile notes against place IDs used in public staff profiles. | Record unresolved entrances and disputed access claims. Withhold verification until evidence agrees. |
+
+**Map checkpoint** — Demonstrate a continuous route to a surveyed door and inspect the return journey. If access cannot be confirmed, document the gap and keep that segment out of verified mode. No invented shortcut to make the tests pass.
+
 **Phase 2 exit check** — Run the graph audit. Use two separate browser sessions to verify account boundaries. Check the actual JSON as well as the interface. Keep the staff editor hidden until D3 is complete. Use HTTP tests for writes until then.
 
 <a id="phase-3"></a>
@@ -521,18 +543,24 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 ### C3 · Achira — Implement verified access rules
 
-**Edit** `js/CampusData.js`, `js/CampusEdge.js`, `js/CampusGraph.js`, `js/MapManager.js` inside `_buildGraph` and `tests/graph.test.cjs`.
+**Edit** `data/campus/paths.geojson`, `js/CampusEdge.js`, `js/CampusGraph.js`, `js/MapManager.js` inside `_buildGraph` and `tests/graph.test.cjs`.
 
-- [ ] Store paths as `[fromId, toId, access]`. Missing third values mean `"unknown"`. Use `"stairs"` for verified stairs, `"blocked"` for other wheelchair barriers and `"verified"` only for surveyed suitable segments. Omit paths closed to everyone from the routable graph. Do not mark an unvisited path verified to force a result.
+- [ ] The map builder exports paths as `[fromId, toId, access, coords]`. Set access explicitly in the source. Older two-field arrays default to `"unknown"` in the browser. Use `"stairs"` for verified stairs, `"blocked"` for other wheelchair barriers and `"verified"` only for surveyed suitable segments. Omit paths closed to everyone from the routable graph. Do not mark an unvisited path verified to force a result.
 - [ ] Add a sixth constructor parameter to `CampusEdge` after `coords = null`. For compatibility use `access = isAccessible ? "verified" : "unknown"`. Set `this.access = access` and `this.isAccessible = access === "verified"`. In `CampusGraph.addEdge` pass `edge.access` after `reverseCoords` when constructing the reverse edge.
-- [ ] Replace the hard-coded `true` edge creation in `MapManager._buildGraph` inside the node check.
+- [ ] In `MapManager._calcDistance()` change `return Math.floor(R * c);` to `return R * c;`. In `_buildGraph()` replace **both** the old `const dist` line and the line creating the edge inside the node check. Sum every bend and round once per edge. Existing `CampusGraph.addEdge()` already reverses coordinates. Preserve the sixth access argument on reverse edges.
 
 ```js
+const coords = path[3] || [[nodeA.lat,nodeA.lng],[nodeB.lat,nodeB.lng]];
+let metres = 0;
+for (let i=1; i<coords.length; i++) {
+  metres += this._calcDistance(...coords[i-1], ...coords[i]);
+}
+const dist = Math.max(1, Math.round(metres));
 const access = path[2] ?? 'unknown';
-if (!['verified', 'stairs', 'blocked', 'unknown'].includes(access)) {
+if (!['verified','stairs','blocked','unknown'].includes(access)) {
   throw new Error('Unexpected path classification ' + access);
 }
-this.graph.addEdge(new CampusEdge(fromId, toId, dist, access === 'verified', null, access));
+this.graph.addEdge(new CampusEdge(fromId, toId, dist, access === 'verified', coords, access));
 ```
 
 - [ ] Keep the existing Dijkstra signature. For a small OOP extension define these classes above `CampusGraph` in the same file. At the start of `dijkstra` select `const policy = accessibleOnly ? new VerifiedAccess() : new StandardWalk()`. Replace just the edge-skip condition with `if (!policy.allows(edge)) continue;`. Both strategies use the same distance calculation.
@@ -666,6 +694,18 @@ if (!staff.privacyMode && staff.locationNodeId && staff.lastUpdated) {
 
 **Done when** a staff update appears in a second open staff tab within one refresh interval plus network time. Privacy removes the destination, and its button cannot reuse an older location. **Handoff** Give Ashen and Nivini the two-session demonstration steps.
 
+### Map work 3 of 4 — Connect map geometry to the app
+
+| Owner | Implementation | Acceptance check |
+|---|---|---|
+| Ashen · A3 | Add [build commands](#map-tools) to `package.json`. Rebuild before the server starts during development and restart it after map changes so the D2 adapter sees current IDs. | A stale generated file fails `npm run map:check`. The staff API and browser agree on the Library ID. |
+| Nivini · N3 | Add [alias lookup](#map-ui) to directory and map search. Provide a keyboard route to the same destination as a polygon click. | Searching CSE, Sumanadasa or a verified alternate name finds the corresponding place without listing junctions. |
+| Achira · C3 | Use the revised C3 implementation below for curved paths, reverse geometry and distance. Keep the access classification for each direction. | A bent path is longer than its direct chord. The reverse trip follows the same bends in reverse order. |
+| Akash · K3 | Install [Leaflet layers](#map-ui) for buildings and doors. Add a legend for verified, unknown, stairs and other barriers. | Building clicks set the right destination. Switching off buildings leaves routing intact and route lines visible. |
+| Dinol · D3 | Use [map integrity tests](#map-tests) to verify door IDs and staff destinations. Recheck privacy before moving the map to a lecturer. | Fresh staff location, directory item and polygon all lead to the same ID. Hidden or expired staff have no route action. |
+
+**Map checkpoint** — Run the integrated demonstration with a mock lecturer at the Library, then repeat as a guest using search. Test both directions and both modes. Confirm the app never substitutes an ordinary path when verified mode fails.
+
 **Phase 3 exit check** — Use a fictional staff account and a student session. Publish Library, navigate from Main Gate, toggle route mode, enable privacy, refresh the student view and verify the location disappears. Disable privacy and confirm that a new update is required.
 
 <a id="phase-4"></a>
@@ -763,7 +803,7 @@ test('verified results contain only allowed segments', () => {
 ```
 
 - [ ] Compare standard and verified coverage. Count unknown edges separately. Verify the actual recorded survey tags against the dataset. Walk Main Gate → Library, Back Gate → a confirmed connected place, and a surveyed alternative if one exists. Record distances, detours, barriers and date. Do not infer wheelchair suitability from the test suite.
-- [ ] Explain Dijkstra with one traced example. Include initialization, relaxation, predecessor reconstruction, positive distances and the unreachable case. The current code sorts an array repeatedly and scans the edge array in `getNeighbours`. Discuss those costs explicitly. Do not claim the complexity of a heap implementation. Mention the per-segment rounding in `_calcDistance`.
+- [ ] Explain Dijkstra with one traced example. Include initialization, relaxation, predecessor reconstruction, positive distances and the unreachable case. The current code sorts an array repeatedly and scans the edge array in `getNeighbours`. Discuss those costs explicitly. Do not claim the complexity of a heap implementation. Explain why rounding happens once per graph edge after adding all bends.
 
 **Done when** the report contains before/after counts, limitations and a trace that matches the implementation. **Deliver** survey table, automated test results and a one-minute explanation of strategy polymorphism.
 
@@ -860,6 +900,373 @@ test('old location becomes unknown', () => {
 
 **Done when** all required HTTP cases have recorded results and the two model tests pass. **Deliver** API matrix, relationship diagram, privacy sequence diagram and any remaining risk notes.
 
+### Map work 4 of 4 — Field acceptance and handover
+
+| Owner | Final work | Evidence required |
+|---|---|---|
+| Ashen · A4 | Rebuild from a clean checkout. Compare the generated file, test output and approved source layers. Document the revision and rollback procedure. | `docs/map-release.md` with commit, survey date, counts, gaps and review signatures. |
+| Nivini · N4 | Ask someone unfamiliar with the pilot to find the door using a phone, then repeat with keyboard controls. | Record wrong turns, unreadable signs, time to choose a destination and a retest for each correction. |
+| Achira · C4 | Rewalk both pilot directions with a second reviewer. Compare displayed distance against an independent measurement. Check routes for fence crossings and missed turns. | Attach the [acceptance table](#map-release), graph coverage and justification for every unavailable segment. |
+| Akash · K4 | Test layer controls, GPS denied, missing base tiles, high contrast, rotation and route reset. | Save phone and desktop evidence. Confirm an unavailable background never appears as proof of a clear path. |
+| Dinol · D4 | Run the map tests on the release branch. Verify staff links after an entrance moves and confirm there are no names of real staff or device traces in the layers. | Submit a negative test report for missing IDs, invalid geometry, stale output and private location actions. |
+
+**Map checkpoint** — Release only the surveyed coverage as verified. Publish unresolved locations with their limitations. Repeat this workflow by campus area until all 24 original destinations have a recorded outcome.
+
+<a id="map-survey"></a>
+## Campus map handbook
+
+**Scope** — Outdoor pedestrian routes to public entrances. Building outlines provide context. A route ends at a mapped door, gate or outdoor meeting point. The pilot does not provide indoor directions, floor routing or automatic turn-by-turn navigation.
+
+**Editing flow** — Field observations → reviewed GeoJSON layers → generated `js/CampusData.js` → graph, Leaflet, directory and public staff destinations. The browser keeps its existing script order. The generated file contains only static assignments so the existing C1 helper and D2 adapter can still read it.
+
+### Field sheet and survey method
+
+Copy this header into `docs/map-observations.md`. One row represents one observation. These examples are pending checks from the current graph.
+
+| Item | Existing link | Observed public access | Coordinates and reported GPS accuracy | Surface, stairs, slope, width, hours | Source / date / reviewer | Decision |
+|---|---|---|---|---|---|---|
+| Main Gate | `21 ↔ road_node_139` | Pending | — | — | — | Unknown |
+| Library | `6 ↔ road_node_98` | Pending | — | — | — | Unknown |
+| Back Gate | `23 ↔ road_node_46` | Pending | — | — | — | Unknown |
+
+1. **Prepare.** Use campus plans the team has permission to reuse or your own survey. Record source, permission, date and attribution. Retain the existing map attribution. Do not commit private plans, photos with identifiable people or raw GPS histories.
+2. **Walk and mark.** Record coordinates at the public threshold, junctions, crossings, turns and changes of access. Record the device accuracy and repeat uncertain readings. Compare with signs and visible features. If uncertainty spans two possible paths, recheck in person before drawing a connection.
+3. **Check access separately.** Record stairs, ramps, steep slopes, narrow sections, kerbs, gates, surface and opening restrictions. Ask the relevant campus office or access reviewer to confirm suitability where needed. A missing report of stairs alone cannot justify verified access. `unknown` stays available only for ordinary walking on an otherwise known public link. Remove closed, restricted or unconfirmed walking links from the routable layer and record them in the field sheet.
+4. **Review.** One person draws, the second walks the result without coaching. Resolve conflicting observations before verification. If a building has several doors, use one confirmed primary public door for the existing ID. Record alternatives for later review. Never join separate doors through an assumed indoor corridor.
+
+### GeoJSON editing in QGIS
+
+After Ashen runs the initializer, open the points and paths layers in a local QGIS project. Use a working copy or a local GeoPackage for editing. Create a new Polygon layer for buildings if the empty collection has no geometry type. Save only the reviewed exports under `data/campus/`.
+
+| File | Geometry and required text fields | Meaning |
+|---|---|---|
+| `points.geojson` | Point · `id, name, kind, aliases, info, source, checked` | Preserve original numeric IDs as strings. `kind` is `place`, `gate`, `entrance` or `junction`. Internal `road_node_…` IDs have blank names. Separate aliases with a vertical bar. |
+| `paths.geojson` | LineString · `id, from, to, access, source, checked, note` | One two-way link per endpoint pair. Draw from the first point to the second. Use `unknown`, `verified`, `stairs` or `blocked`. Here `blocked` means an observed wheelchair barrier on an ordinary walkable link. |
+| `buildings.geojson` | Polygon · `id, name, entry, source, checked` | Stable building ID such as `b_library`. `entry` points to a surveyed `entrance` ID. Keep holes for courtyards. |
+
+- [ ] Export **WGS 84, EPSG:4326**, 2D, UTF-8, GeoJSON FeatureCollection. Use the same precision for every layer, for example seven decimal places. Precision controls rounding, not measurement accuracy. Coordinates in files are `[longitude, latitude]`. The builder converts lines once for Leaflet. Polygon coordinates stay in GeoJSON order.
+- [ ] Set ID and endpoint fields to text before editing. Enable vertex snapping to points. Move a point and its incident line ends together. Draw intermediate vertices for bends. Split a line at a real junction or access change, use a new unique `road_node_` point and remove the original unsplit edge. A bridge crossing a lower path needs no shared node unless there is an actual connection.
+- [ ] For two routes between the same endpoints, introduce a distinct intermediate point on each route. For a one-way restriction exclude the link until directed edges are supported. Use new stable IDs for new features. Never renumber an existing building.
+- [ ] Draw building outlines from approved sources, close each outer ring, check for self-intersection and inspect whether the door lies on the correct side. Use QGIS geometry validation and visually inspect route crossings. The script checks structure and endpoint equality, and cannot validate physical access or polygon topology.
+- [ ] Set `source` to an observation or approved plan reference and `checked` to `YYYY-MM-DD` for gates, entrances, buildings and classified paths. Give every classified path a field note. Do not attach credentials or staff details. Export **all** features of each edited layer. Check unknown fields were preserved before replacing a source file.
+
+<a id="map-tools"></a>
+## Map tools for Ashen and Achira
+
+### A1 · One-time conversion
+
+Create `tools/init-map.cjs`. Run `node tools/init-map.cjs` **once**, before editing the layers. Start from a clean Git revision. The script refuses to overwrite existing layer files. If someone already ran it, pull their committed layers and skip this step. The initial polygons collection is intentionally empty.
+
+```js
+// tools/init-map.cjs
+const fs = require('node:fs');
+const vm = require('node:vm');
+const data = { window: {} };
+vm.runInNewContext(fs.readFileSync('js/CampusData.js', 'utf8'), data);
+const { campusPlaces, campusPaths, campusBuildings } = data.window;
+if (campusBuildings) throw Error('Already migrated');
+const dir = 'data/campus';
+fs.mkdirSync(dir, { recursive: true });
+function feature(type, coordinates, properties) {
+  return { type: 'Feature', properties, geometry: { type, coordinates } };
+}
+const points = campusPlaces.map(({ lat, lng, id, name, aliases, info }) =>
+  feature('Point', [lng, lat], {
+    id, name, aliases: (aliases || []).join('|'), info: info || '',
+    kind: name ? 'place' : 'junction', source: 'legacy', checked: ''
+  }));
+const xy = new Map(points.map(p => [p.properties.id, p.geometry.coordinates]));
+const paths = campusPaths.map(([from, to, access, shape], i) =>
+  feature('LineString', shape ? shape.map(([lat, lng]) => [lng, lat]) :
+    [xy.get(from), xy.get(to)], {
+      id: 'walk_' + (i + 1), from, to, access: access || 'unknown',
+      source: 'legacy', checked: '', note: ''
+    }));
+for (const [name, features] of Object.entries({ points, paths, buildings: [] })) {
+  const json = JSON.stringify({ type: 'FeatureCollection', features }, null, 2);
+  fs.writeFileSync(dir + '/' + name + '.geojson', json + '\n', { flag: 'wx' });
+}
+console.log(points.length, 'points and', paths.length, 'paths');
+```
+
+### A1 and A3 · Validate and generate the browser data
+
+Create `tools/build-map.cjs`. Run `node tools/build-map.cjs` after every export. This replaces the generated JS only after checking the source. The coordinate guard matches the bounds already used in `MapManager._initMap()`. Review both sets of bounds before expanding campus coverage.
+
+```js
+// tools/build-map.cjs
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+function read(file, type) {
+  const fc = JSON.parse(fs.readFileSync('data/campus/' + file + '.geojson', 'utf8'));
+  assert.equal(fc.type, 'FeatureCollection');
+  assert.ok(Array.isArray(fc.features));
+  const seen = new Set();
+  for (const f of fc.features) {
+    const id = f.properties?.id;
+    assert.ok(typeof id === 'string' && /^[A-Za-z0-9_-]+$/.test(id) &&
+      !seen.has(id), file + ' missing or repeated ID ' + id);
+    seen.add(id);
+    assert.equal(f.type, 'Feature');
+    assert.equal(f.geometry?.type, type, id);
+  }
+  return fc.features.sort((a,b) => a.properties.id < b.properties.id ? -1 : a.properties.id > b.properties.id ? 1 : 0);
+}
+function position(pair, id) {
+  assert.ok(Array.isArray(pair) && pair.length === 2 && pair.every(Number.isFinite), id);
+  const [x,y] = pair;
+  assert.ok(x >= 79.897 && x <= 79.906 && y >= 6.792 && y <= 6.801,
+    id + ' outside existing map bounds or reversed coordinates');
+  return pair;
+}
+function evidence(p) {
+  assert.ok(p.source?.trim() && p.source !== 'legacy' &&
+    /^\d{4}-\d{2}-\d{2}$/.test(p.checked) &&
+    Number.isFinite(Date.parse(p.checked)) &&
+    new Date(p.checked).toISOString().slice(0,10) === p.checked,
+    p.id + ' needs dated evidence');
+}
+const points = new Map();
+const places = read('points','Point').map(f => {
+  const p = f.properties;
+  const [lng,lat] = position(f.geometry.coordinates,p.id);
+  const junction = p.id.startsWith('road_node_');
+  assert.ok(junction ? p.kind === 'junction' && !p.name :
+    /^\d+$/.test(p.id) && ['place','entrance','gate'].includes(p.kind) &&
+    p.name?.trim() && !/[<>&]/.test(p.name), 'Invalid point ' + p.id);
+  if (['entrance','gate'].includes(p.kind)) evidence(p);
+  points.set(p.id,[lng,lat]);
+  return { id:p.id, name:p.name || '', lat, lng, kind:p.kind,
+    aliases:(p.aliases || '').split('|').map(s=>s.trim()).filter(Boolean),
+    info:p.info || '' };
+});
+for (let i=0; i<24; i++) assert.ok(points.has(String(i)), 'Missing original ID ' + i);
+const seen = new Set();
+const paths = read('paths','LineString').map(f => {
+  const p = f.properties;
+  const { id, from, to, access } = p;
+  const key = [from,to].sort().join('|');
+  assert.ok(points.has(from) && points.has(to) && from !== to &&
+    !seen.has(key), 'Invalid or duplicate connection ' + id);
+  seen.add(key);
+  assert.ok(['unknown','verified','stairs','blocked'].includes(access), id);
+  if (access !== 'unknown') {
+    evidence(p);
+    assert.ok(p.note?.trim(), 'Missing observation ' + id);
+  }
+  const c = f.geometry.coordinates;
+  assert.ok(c.length >= 2, id);
+  assert.deepEqual(c[0],points.get(from),id + ' start');
+  assert.deepEqual(c.at(-1),points.get(to),id + ' end');
+  const coords = c.map((pair,i) => {
+    const [lng,lat] = position(pair,id);
+    if (i) assert.notDeepEqual(pair,c[i-1],id + ' repeated vertex');
+    return [lat,lng];
+  });
+  return [from,to,access,coords];
+});
+assert.ok(paths.length, 'Empty path layer');
+const features = read('buildings','Polygon').map(f => {
+  const p = f.properties;
+  evidence(p);
+  const entry = places.find(x => x.id === p.entry);
+  assert.ok(entry?.kind === 'entrance' && p.name?.trim(), 'Check door ' + p.id);
+  const rings = f.geometry.coordinates;
+  assert.ok(rings.length > 0,p.id);
+  for (const ring of rings) {
+    assert.ok(ring.length >= 4,p.id);
+    ring.forEach(pair => position(pair,p.id));
+    assert.deepEqual(ring[0],ring.at(-1),p.id);
+  }
+  return { type:'Feature', geometry:f.geometry,
+    properties:{ id:p.id, name:p.name, entry:p.entry } };
+});
+const layers = { campusPlaces:places, campusPaths:paths,
+  campusBuildings:{ type:'FeatureCollection', features } };
+const output = '// Generated by tools/build-map.cjs. Edit data/campus only.\n' +
+  Object.entries(layers).map(([key,value]) =>
+    'window.' + key + ' = ' + JSON.stringify(value,null,2) + ';\n').join('');
+const target = 'js/CampusData.js';
+if (process.argv.includes('--check')) {
+  assert.ok(fs.readFileSync(target,'utf8').replace(/\r\n/g,'\n') === output,
+    'Stale map. Run node tools/build-map.cjs');
+} else fs.writeFileSync(target,output);
+console.log(places.length, 'nodes,', paths.length, 'paths,', features.length, 'buildings');
+```
+
+Merge the following entries into A1's `scripts` object in `package.json`. Keep `test` and `seed:demo`. Commit the tools, three source files and generated JS in the same pull request. Run `map:check` **before** `npm start` when verifying a checkout because `prestart` rebuilds it.
+
+```json
+"map:build": "node tools/build-map.cjs",
+"map:check": "node tools/build-map.cjs --check",
+"prestart": "npm run map:build"
+```
+
+```powershell
+npm run map:check
+npm run map:build
+npm test
+git diff --stat
+```
+
+When editing layers, run `map:build` **before** `map:check`. Direct `node server.js` and `node --watch server.js` launch commands skip npm's prestart hook. Run the build first, restart the server and refresh the browser after a data change. If two map branches conflict, reconcile the source features by ID, then regenerate the JS once.
+
+<a id="map-ui"></a>
+## Search and map layers
+
+### N3 · Find names and aliases without changing IDs
+
+In `js/MapSearch.js` inside the constructor, directly after setting `this.graph`, add the following index. Use the same index in `DirectoryManager` or share a small helper. Add `CSE` as an alias of `9` in the points layer after checking the directory. The canonical destination stays Sumanadasa.
+
+```js
+this.searchNames = new Map(window.campusPlaces
+  .filter(p => p.name && !p.id.startsWith('road_node_'))
+  .map(p => [p.id, [p.name, ...(p.aliases || [])].join(' ').toLowerCase()]));
+```
+
+In `_onType()` replace the current `node.label.toLowerCase().includes(term)` condition with `this.searchNames.get(node.id)?.includes(term)`. In `_showSuggestions()` replace the empty-result branch with the following. Remove the existing user-built regular expression, highlighted HTML and `li.innerHTML` template. Preserve the existing distance calculation, click handler and list append.
+
+```js
+if (matches.length === 0) {
+  const empty = document.createElement('li');
+  empty.textContent = 'No places found for ' + term;
+  this.suggestions.append(empty);
+  this.suggestions.style.display = 'block';
+  return;
+}
+```
+
+```js
+// Inside matches.forEach, immediately after distText is computed
+const choice = document.createElement('button');
+choice.type = 'button';
+choice.textContent = node.label + ' · ' + distText + ' from map centre';
+li.append(choice); // native button click bubbles to the existing li handler
+```
+
+Test `CSE`, `Library`, `[`, an unmatched name and a cleared input. The suggestion distance describes the view centre. Only the calculated route bar shows walking distance.
+
+### K3 · Draw footprints under the route and mark public doors
+
+In `js/MapManager.js` call `this._addCampusLayers()` immediately after `this._initMap()` and before `this._addMarkers()`. Paste this method inside `MapManager`. It uses K3's `prepareDestination` and leaves existing route markers in place. A polygon click selects its entrance. The existing dropdown supplies keyboard access.
+
+```js
+_addCampusLayers() {
+  const pane = this.map.createPane('campusFootprints');
+  pane.style.zIndex = '350';
+  const buildings = L.geoJSON(window.campusBuildings || {
+    type: 'FeatureCollection', features: []
+  }, {
+    pane: 'campusFootprints',
+    style: { color:'#244764', weight:1.5, fillColor:'#9dc4dd', fillOpacity:0.55 },
+    onEachFeature: (feature, layer) => {
+      const { name, entry } = feature.properties;
+      const label = document.createElement('span');
+      label.textContent = name + ' · Select entrance';
+      layer.bindTooltip(label);
+      layer.on('click', () => this.prepareDestination(entry));
+    }
+  }).addTo(this.map);
+  const doors = L.layerGroup();
+  for (const p of window.campusPlaces.filter(p => p.kind === 'entrance')) {
+    L.circleMarker([p.lat,p.lng], {
+      radius:13, color:'#005a4f', weight:3, fill:false, interactive:false
+    }).addTo(doors);
+  }
+  doors.addTo(this.map);
+  L.control.layers({}, {
+    'Building outlines': buildings, 'Entrance rings': doors
+  }, { position:'bottomleft', collapsed:true }).addTo(this.map);
+}
+```
+
+In `_drawAllEdges()` define this lookup before the edge loop. Replace the current two-colour style with `{ ...styles[edge.access || 'unknown'], weight: 2, opacity: 0.75 }` as the second argument to `L.polyline`. Keep the selected route thicker. Replace the old binary tooltip with the actual status. Use `edge.access === 'stairs'` when populating `stairLines`.
+
+```js
+const styles = {
+  verified: { color:'#11754b', dashArray:null },
+  unknown:  { color:'#566575', dashArray:'2 6' },
+  stairs:   { color:'#b45309', dashArray:'7 4' },
+  blocked:  { color:'#933266', dashArray:'10 3 2 3' }
+};
+```
+
+Under `#visual-map-placeholder` in `index.html` add a visible text key. Keep the control for showing stairs separate from the route mode switch.
+
+```html
+<details id="map-key" open>
+  <summary>Map key</summary>
+  <p>Blue outline = building. Green ring = surveyed public door.</p>
+  <p>Solid green = verified access. Grey dots = unchecked access.
+     Orange dashes = stairs. Purple dash-dot = other barrier.</p>
+  <p>A thick line shows your selected route. Hiding stairs changes the display only.</p>
+</details>
+```
+
+<a id="map-tests"></a>
+## Dinol and Achira · Regression tests
+
+Create `tests/map.test.cjs` after C3. The C1 helper above already includes the building layer. Run `node --test tests/map.test.cjs` from the project root. The footprint test deliberately fails while the pilot layer is empty. Use a separate pilot branch until a real building and its entry have been reviewed. If Main Gate is confirmed closed, record the closure and substitute another surveyed open gate in the reachability test.
+
+```js
+// tests/map.test.cjs
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const loadGraph = require('./graph-helper.cjs');
+const { execFileSync } = require('node:child_process');
+
+test('generated JS matches reviewed layers', () => {
+  execFileSync(process.execPath, ['tools/build-map.cjs','--check']);
+});
+
+test('every path preserves both directions and its classification', () => {
+  const { graph, paths } = loadGraph();
+  for (const [from,to,access,coords] of paths) {
+    const a = graph.getNeighbours(from).find(e => e.to === to);
+    const b = graph.getNeighbours(to).find(e => e.to === from);
+    assert.ok(a && b, from + ' to ' + to);
+    assert.equal(a.access, access);
+    assert.equal(b.access, access);
+    assert.equal(a.isAccessible, access === 'verified');
+    assert.equal(b.isAccessible, a.isAccessible);
+    assert.ok(a.distance > 0);
+    assert.equal(a.distance, b.distance);
+    assert.deepEqual(Array.from(a.coords), Array.from(coords));
+    assert.deepEqual(Array.from(b.coords), Array.from(coords).reverse());
+  }
+});
+
+test('each building has a connected public entrance', () => {
+  const { graph, places, buildings } = loadGraph();
+  assert.ok(buildings.features.length, 'Pilot footprint still missing');
+  for (const {properties: p} of buildings.features) {
+    const entry = places.find(x => x.id === p.entry);
+    assert.equal(entry?.kind, 'entrance', p.id);
+    assert.ok(graph.getNeighbours(entry.id).length, p.id);
+    assert.ok(graph.dijkstra('21',entry.id,false), 'Check Main Gate to ' + p.id);
+  }
+});
+```
+
+**Negative checks on a disposable copy** — Change one input at a time. Run `node tools/build-map.cjs` and expect a nonzero exit for swapped coordinates, a nonexistent endpoint, a duplicate link in reverse, an unclosed footprint, or a classified path with no dated observation. Restore the input between checks. For stale output, change a valid alias and run `--check` before rebuilding. Confirm the check passes again after the rebuild. Keep synthetic examples out of the actual campus layers.
+
+<a id="map-release"></a>
+## Field acceptance and future corrections
+
+| Scenario | Pass condition | Evidence |
+|---|---|---|
+| Main Gate ↔ Library | Correct side of road, actual gate and door, same shape in reverse for two-way paths | Walk log and annotated screenshot |
+| Back Gate | Confirmed walkable connection or explicit unavailable state with reason | Survey ID and C1 count |
+| Mandatory stairs | Verified mode takes a checked detour or reports no verified route | Segment IDs and results in both modes |
+| Bend or bridge | Line follows the bend. Crossing lines without a junction cannot exchange routes | Enlarged map detail and graph test |
+| Door selection | Footprint, keyboard dropdown, staff action and directory resolve to the same ID | Short recording with fictional staff |
+| Distance | Compare with an independently measured walk. Investigate differences over 10% or 15 m, whichever is larger | Record reference method, both measurements and explanation |
+| Return visit | A second student reaches the correct entrance without coaching | Reviewer, date and open issues |
+
+The distance threshold is a proposed review trigger. Any wall crossing, unsafe shortcut, false access claim or wrong entrance blocks sign-off regardless of distance accuracy. Track **named places checked / total**, **footprints with confirmed doors**, **verified segments / total**, **unknown segments** and **reachable pairs in each mode**. Report the survey date beside the figures.
+
+**Maintenance** — Log the feature ID and observed issue, verify it with a second person, edit the source feature, rebuild and rerun the checks. Recheck affected staff and directory IDs. Include a small before/after view in the pull request. For a temporary closure remove the affected link from routing, record its ID and review date in the field sheet, and restore it only after rechecking. If a release is wrong, revert the reviewed map change together with its generated output on a new branch and rerun the same checks.
+
 <a id="demo"></a>
 ## Final demo and sign-off
 
@@ -867,8 +1274,8 @@ test('old location becomes unknown', () => {
 |---|---|---|
 | Ashen | Start app, check health, log in as student | Startup, authentication and integration |
 | Nivini | Search CSE, inspect rooms, choose a destination by keyboard | Directory data, UI state and accessible controls |
-| Achira | Show Back Gate audit and the synthetic detour test | Graph, strategy choice and field limitations |
-| Akash | Route through two entry methods, toggle modes, clear and retry | Shared rendering and the difference between hiding stairs and filtering routes |
+| Achira | Show the pilot survey, Back Gate audit and synthetic detour test | Graph, strategy choice and field limitations |
+| Akash | Select a building footprint and route to its door, toggle modes, clear and retry | Shared rendering and the difference between hiding stairs and filtering routes |
 | Dinol | Publish Library in one session, navigate in another, then enable privacy | Server-side ownership, public profiles and expiry |
 
 **Suggested rehearsal** — Allow roughly 90 seconds each plus time for questions. Use a second browser profile for staff. If no campus detour has been verified, demonstrate the synthetic test separately and show the real coverage limitation.
