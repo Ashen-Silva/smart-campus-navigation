@@ -2,9 +2,11 @@
   "name": "smart-campus-backend",
   "version": "1.0.0",
   "description": "",
-  "main": "index.js",
+  "main": "server.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node server.js",
+    "test": "node --test",
+    "seed:demo": "node seed.js"
   },
   "keywords": [],
   "author": "",
@@ -12,11 +14,9 @@
   "type": "commonjs",
   "dependencies": {
     "bcrypt": "^6.0.0",
-    "cors": "^2.8.6",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
     "jsonwebtoken": "^9.0.3",
-    "mangodb": "^1.0.0",
     "mongoose": "^9.3.0"
   }
 }
