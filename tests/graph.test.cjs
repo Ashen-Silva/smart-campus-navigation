@@ -18,3 +18,29 @@ test('named destinations are connected', () => {
   console.log({ pairs, missing: missing.length });
   assert.deepEqual(missing, []);
 });
+test('verified mode detours around stairs', () => {
+  const { CampusGraph, CampusNode, CampusEdge } = loadGraph();
+  const g = new CampusGraph();
+  for (const id of ['A', 'B', 'C']) g.addNode(new CampusNode(id, id, 0, 0));
+  g.addEdge(new CampusEdge('A', 'B', 10, false, null, 'stairs'));
+  g.addEdge(new CampusEdge('A', 'C', 8, true, null, 'verified'));
+  g.addEdge(new CampusEdge('C', 'B', 7, true, null, 'verified'));
+  assert.equal(g.dijkstra('A', 'B', false).totalDistance, 10);
+  assert.equal(g.dijkstra('A', 'B', true).totalDistance, 15);
+});
+
+test('verified mode rejects an unknown path', () => {
+  const { CampusGraph, CampusNode, CampusEdge } = loadGraph();
+  const g = new CampusGraph();
+  for (const id of ['A', 'B']) g.addNode(new CampusNode(id, id, 0, 0));
+  g.addEdge(new CampusEdge('A', 'B', 10, false, null, 'unknown'));
+  assert.equal(g.dijkstra('A', 'B', true), null);
+});
+
+test('every edge matches its reverse', () => {
+  const { graph } = loadGraph();
+  for (const e of graph.edges) {
+    assert.ok(graph.getNeighbours(e.to).some(r =>
+      r.to === e.from && r.access === e.access && r.distance === e.distance));
+  }
+});

@@ -4,6 +4,14 @@
 // Runs Dijkstra shortest path algorithm
 // ============================================================
 
+class StandardWalk {
+    allows(edge) { return true; }
+}
+
+class VerifiedAccess extends StandardWalk {
+    allows(edge) { return edge.isAccessible === true; }
+}
+
 class CampusGraph {
 
     constructor() {
@@ -31,7 +39,8 @@ class CampusGraph {
             edge.from,
             edge.distance,
             edge.isAccessible,
-            reverseCoords
+            reverseCoords,
+            edge.access
         ));
     }
 
@@ -50,7 +59,8 @@ class CampusGraph {
     dijkstra(startId, endId, accessibleOnly = false) {
         const dist    = new Map(); 
         const prev    = new Map(); 
-        const visited = new Set(); 
+        const visited = new Set();
+        const policy  = accessibleOnly ? new VerifiedAccess() : new StandardWalk(); 
 
         this.nodes.forEach((_, id) => dist.set(id, Infinity));
 
@@ -75,7 +85,7 @@ class CampusGraph {
             for (const edge of this.getNeighbours(curr)) {
 
                 // Skip stairs if accessible only mode is on
-                if (accessibleOnly && !edge.isAccessible) continue;
+                if (!policy.allows(edge)) continue;
 
                 const newDist = dist.get(curr) + edge.distance;
 

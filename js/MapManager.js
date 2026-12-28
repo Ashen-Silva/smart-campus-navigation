@@ -38,7 +38,7 @@ class MapManager {
                 Math.cos(lat1Rad) * Math.cos(lat2Rad) *
                 Math.sin(deltaLon/2) * Math.sin(deltaLon/2);
         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
-        return Math.floor(R * c);
+        return R * c;
     }
 
     // ── Build graph with all UoM campus buildings and paths ──
@@ -62,8 +62,17 @@ class MapManager {
             const nodeB = this.graph.nodes.get(toId);
             
             if (nodeA && nodeB) {
-                const dist = this._calcDistance(nodeA.lat, nodeA.lng, nodeB.lat, nodeB.lng);
-                this.graph.addEdge(new CampusEdge(fromId, toId, dist, true, null));
+                const coords = path[3] || [[nodeA.lat, nodeA.lng], [nodeB.lat, nodeB.lng]];
+                let metres = 0;
+                for (let i = 1; i < coords.length; i++) {
+                    metres += this._calcDistance(...coords[i - 1], ...coords[i]);
+                }
+                const dist = Math.max(1, Math.round(metres));
+                const access = path[2] ?? 'unknown';
+                if (!['verified', 'stairs', 'blocked', 'unknown'].includes(access)) {
+                    throw new Error('Unexpected path classification ' + access);
+                }
+                this.graph.addEdge(new CampusEdge(fromId, toId, dist, access === 'verified', coords, access));
             }
         });
     }
