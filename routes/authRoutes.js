@@ -1,34 +1,178 @@
 const express = require('express');
-const router = express.Router();
+const bcrypt = require('bcrypt');
+
 const User = require('../models/user');
-const jwt = require('jsonwebtoken');
 
-// POST: Sign Up a new user
-router.post('/signup', async (req, res) => {
+const {
+    issueSession
+} = require('../services/session');
+
+const router = express.Router();
+
+
+// Shared credential validation middleware
+function credentials(req, res, next) {
+
+    res.set('Cache-Control', 'no-store');
+
+    const {
+        username,
+        password
+    } = req.body ?? {};
+
+    if (
+        typeof username !== 'string' ||
+        !username.trim() ||
+        typeof password !== 'string' ||
+        !password ||
+        Buffer.byteLength(password, 'utf8') > 72
+    ) {
+
+        return res.status(400).json({
+
+            message:
+                'Enter a username and a password of at most 72 bytes.'
+
+        });
+
+    }
+
+    req.credentials = {
+        username: username.trim(),
+        password: password
+    };
+
+    next();
+
+}
+
+
+// ==========================================
+// ROUTE 1 - Student registration
+// POST /api/auth/signup
+// ==========================================
+
+router.post('/auth/signup', credentials, async (req, res) => {
+
+    const {
+        username,
+        password
+    } = req.credentials;
+
+    // Validate new account requirements
+    if (
+        username.length > 64 ||
+        password.length < 12 ||
+        !password.trim()
+    ) {
+
+        return res.status(400).json({
+
+            message:
+                'Use a username of up to 64 characters and a password of at least 12 characters.'
+
+        });
+
+    }
+
     try {
-        const { username, password } = req.body;
 
-        // Check if user already exists
-        const existingUser = await User.findOne({ username });
-        if (existingUser) {
-            return res.status(400).json({ message: "Username already taken." });
-        }
+        // Public registration always creates a student
+        const user = new User({
 
-        // Create new user (role defaults to 'user')
-        const newUser = new User({ username, password });
-        await newUser.save();
+            username: username,
+            password: password,
+            role: 'student'
 
-        // Generate a token so they are logged in immediately after signing up
-        const token = jwt.sign(
-            { userId: newUser._id, role: newUser.role }, 
-            process.env.JWT_SECRET || 'super_secret_key', // Fixed from YOUR_SECRET_KEY
-            { expiresIn: '1h' }
+        });
+
+        // Executes the existing bcrypt save middleware
+        await user.save();
+
+        return res.status(201).json(
+            issueSession(user)
         );
 
-        res.status(201).json({ message: "User created successfully", token, role: newUser.role });
     } catch (error) {
-        res.status(500).json({ error: error.message });
+
+        // MongoDB duplicate key error
+        if (error.code === 11000) {
+
+            return res.status(409).json({
+
+                message: 'Username already taken.'
+
+            });
+
+        }
+
+        return res.status(500).json({
+
+            message: 'Unable to create account.'
+
+        });
+
     }
+
 });
+
+
+// ==========================================
+// ROUTE 2 - Account login
+// POST /api/login
+// ==========================================
+
+router.post('/login', credentials, async (req, res) => {
+
+    const {
+        username,
+        password
+    } = req.credentials;
+
+    // Shared response for invalid credentials
+    const denied = () => res.status(401).json({
+
+        message: 'Invalid username or password.'
+
+    });
+
+    try {
+
+        // Retrieve the account
+        const user = await User.findOne({
+            username: username
+        });
+
+        // Verify the submitted password
+        if (
+            !user ||
+            !(await bcrypt.compare(password, user.password))
+        ) {
+
+            return denied();
+
+        }
+
+        // Generate a consistent authentication session
+        const session = issueSession(user);
+
+        if (!session) {
+            return denied();
+        }
+
+        return res.json(session);
+
+    } catch (error) {
+
+        return res.status(500).json({
+
+            message: 'Unable to log in.'
+
+        });
+
+    }
+
+});
+
 
 module.exports = router;
