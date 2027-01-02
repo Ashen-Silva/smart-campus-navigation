@@ -1,158 +1,158 @@
 class StaffLocatorBoard {
+
     constructor() {
-        this.listElement = document.getElementById('staff-list');
-        // 1. Call the real database fetch function instead of the mock one
-        this.fetchRealData(); 
-        this.setupUpdateForm();
+
+        // Reference the staff directory elements
+        this.list = document.getElementById('staff-list');
+
+        this.message = document.getElementById('staff-message');
+
+        this.refresh = document.getElementById('staff-refresh');
+
+        // Load staff when the staff tab is opened
+        document.getElementById('nav-staff')
+            .addEventListener('click', () => this.load());
+
+        // Reload staff when Refresh is clicked
+        this.refresh.addEventListener(
+            'click',
+            () => this.load()
+        );
+
     }
 
-    async fetchRealData() {
-        try {
-            // Fetch live data from the backend route we just fixed
-            const token = localStorage.getItem('token');
-            const headers = {};
-            if (token) {
-                headers['Authorization'] = `Bearer ${token}`;
-            }
-            
-            const response = await fetch('/api/staff', { headers });
-            
-            if (!response.ok) {
-                throw new Error("Failed to fetch staff data");
-            }
-            
-            this.staffData = await response.json();
-            
-            // 3. Render the board with the live data
-            this.renderBoard();
-        } catch (error) {
-            console.error("Error fetching staff data:", error);
-            if (this.listElement) {
-                this.listElement.innerHTML = '<p style="color: red;">Error connecting to database. Is the server running?</p>';
-            }
-        }
-    }
+    // Retrieve public staff information
+    async load() {
 
-    setupUpdateForm() {
-        this.updateSection = document.getElementById('staff-update-section');
-        this.updateForm = document.getElementById('staff-update-form');
-        this.staffSelect = document.getElementById('staff-select');
-        this.staffStatus = document.getElementById('staff-status');
-        this.staffLocation = document.getElementById('staff-location');
-        this.updateMsg = document.getElementById('staff-update-msg');
-
-        if (this.updateForm) {
-            this.updateForm.addEventListener('submit', (e) => this.handleUpdateSubmit(e));
-        }
-
-        window.addEventListener('appReady', () => {
-            if (this.updateSection) {
-                if (typeof LoginManager !== 'undefined' && !LoginManager.isGuest()) {
-                    this.updateSection.classList.remove('hidden');
-                } else {
-                    this.updateSection.classList.add('hidden');
-                }
-            }
-        });
-    }
-
-    async handleUpdateSubmit(e) {
-        e.preventDefault();
-        
-        const staffId = this.staffSelect.value;
-        const status = this.staffStatus.value;
-        const location = this.staffLocation.value;
-
-        if (!staffId || !status || !location) {
-            this.updateMsg.textContent = "Please fill in all fields.";
-            this.updateMsg.style.color = "red";
+        // Prevent multiple simultaneous requests
+        if (this.refresh.disabled) {
             return;
         }
 
+        this.refresh.disabled = true;
+
+        // Remove previously displayed information
+        this.list.replaceChildren();
+
+        this.message.textContent = 'Loading staff...';
+
         try {
-            const token = localStorage.getItem('token');
-            const response = await fetch(`/api/staff/${staffId}/location`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${token}`
-                },
-                body: JSON.stringify({ currentStatus: status, location: location })
+
+            const response = await fetch('/api/staff', {
+                cache: 'no-store'
             });
 
-            const data = await response.json();
-
-            if (response.ok) {
-                this.updateMsg.textContent = "Successfully updated details.";
-                this.updateMsg.style.color = "green";
-                this.updateForm.reset();
-                this.fetchRealData(); // Refresh board
-            } else {
-                this.updateMsg.textContent = data.error || data.message || "Failed to update details.";
-                this.updateMsg.style.color = "red";
+            if (!response.ok) {
+                throw new Error('Staff request failed');
             }
+
+            const profiles = await response.json();
+
+            // Ensure the server returned an array
+            if (!Array.isArray(profiles)) {
+                throw new Error('Invalid staff list');
+            }
+
+            // Create one card for each staff member
+            const cards = profiles.map(
+                person => this.createCard(person)
+            );
+
+            this.list.replaceChildren(...cards);
+
+            // Handle an empty database
+            this.message.textContent = cards.length
+                ? ''
+                : 'No staff profiles yet.';
+
         } catch (error) {
-            console.error("Error updating staff:", error);
-            this.updateMsg.textContent = "Network error. Could not update.";
-            this.updateMsg.style.color = "red";
+
+            this.message.textContent =
+                'Cannot load staff. Please try Refresh.';
+
+        } finally {
+
+            this.refresh.disabled = false;
+
         }
+
     }
 
-    renderBoard() {
-        if (!this.listElement) return;
-        this.listElement.innerHTML = ''; 
+    // Create a staff profile card
+    createCard(person) {
 
-        if (this.staffSelect) {
-            this.staffSelect.innerHTML = '<option value="">-- Select Lecturer --</option>';
-            const targetLecturers = ["Dr. Chandana Gamage", "Dr. Sandreka Wickramanayake", "Dr. Buddika Karunarathne"];
-            this.staffData.forEach(staff => {
-                if (targetLecturers.includes(staff.name)) {
-                    const option = document.createElement('option');
-                    // Use _id if available, otherwise use name as a fallback
-                    option.value = staff._id || staff.name; 
-                    option.textContent = staff.name;
-                    this.staffSelect.appendChild(option);
-                }
-            });
-        }
-        
-        this.staffData.forEach(staff => {
-            // Create initials dynamically from the name (e.g., "Dr. N.S. Dias" -> "ND")
-            const cleanName = staff.name.replace(/[^a-zA-Z ]/g, '').trim().split(' ');
-            let initials = "U"; // Default
-            if (cleanName.length >= 2) {
-                initials = (cleanName[0][0] + cleanName[cleanName.length - 1][0]).toUpperCase();
-            } else if (cleanName.length === 1) {
-                initials = cleanName[0][0].toUpperCase();
-            }
+        const labels = {
+            InOffice: 'In office',
+            InLecture: 'In a lecture',
+            InTransit: 'In transit'
+        };
 
-            // Set specific CSS classes based on the exact Enums in your MongoDB Schema
-            let badgeClass = "";
-            if (staff.currentStatus === "InTransit") badgeClass = "status-transit";
-            if (staff.currentStatus === "PrivacyMode_DoNotDisturb") badgeClass = "status-privacy";
+        // Check privacy settings
+        const hidden =
+            person.privacyMode === true ||
+            person.currentStatus === 'PrivacyMode_DoNotDisturb';
 
-            // Format the status string nicely with spaces (e.g., "InLecture" -> "In Lecture")
-            const displayStatus = staff.currentStatus.replace(/([A-Z])/g, ' $1').trim();
-            
-            // Make the location text red if Privacy Mode is ON
-            const locationStyle = staff.currentStatus === "PrivacyMode_DoNotDisturb" ? 'color: #c00; font-weight: bold;' : '';
+        const known = Object.hasOwn(
+            labels,
+            person.currentStatus
+        );
 
-            const profileDiv = document.createElement('div');
-            profileDiv.className = 'staff-profile';
-            
-            // Inject the exact database properties (name, department, currentStatus, location)
-            profileDiv.innerHTML = `
-                <div class="profile-pic">${initials}</div>
-                <div class="staff-details">
-                    <h4>${staff.name}</h4>
-                    <p style="margin-bottom: 8px;">
-                        <span class="status-badge ${badgeClass}">${displayStatus}</span> 
-                        <strong>Live Location:</strong> <span style="${locationStyle}">${staff.location}</span>
-                    </p>
-                    <p class="text-muted"><strong>Department:</strong> ${staff.department}</p>
-                </div>
-            `;
-            this.listElement.appendChild(profileDiv);
-        });
+        const status = hidden
+            ? 'Do not disturb'
+            : known
+                ? labels[person.currentStatus]
+                : 'Unknown';
+
+        // Main profile container
+        const card = document.createElement('article');
+
+        card.className = 'staff-profile';
+
+        // Staff information container
+        const details = document.createElement('div');
+
+        details.className = 'staff-details';
+
+        // Staff name
+        const name = document.createElement('h4');
+
+        name.textContent =
+            person.name || 'Unnamed staff member';
+
+        // Department
+        const department = document.createElement('p');
+
+        department.textContent =
+            person.department || 'Department unknown';
+
+        // Availability badge
+        const badge = document.createElement('span');
+
+        badge.className = 'status-badge';
+
+        badge.textContent = status;
+
+        // Public location
+        const location = document.createElement('p');
+
+        location.textContent = hidden
+            ? 'Location hidden'
+            : known && person.location
+                ? 'Location: ' + person.location
+                : 'Location unknown';
+
+        // Assemble the profile card
+        details.append(
+            name,
+            department,
+            badge,
+            location
+        );
+
+        card.append(details);
+
+        return card;
+
     }
+
 }
