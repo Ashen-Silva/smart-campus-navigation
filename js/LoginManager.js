@@ -30,7 +30,7 @@ class LoginManager {
     async handleLogin() {
         this.errorMsg.classList.add("hidden");
         const username = this.usernameInput.value.trim();
-        const password = this.passwordInput.value.trim();
+        const password = this.passwordInput.value;
 
         if (username === "" || password === "") {
             this.errorMsg.textContent = "Please enter username and password";
@@ -51,7 +51,7 @@ class LoginManager {
 
             if (response.ok) {
                 localStorage.setItem('token', data.token);
-                window.currentUserRole = data.role || 'user';
+                window.currentUserRole = data.role || 'student';
                 this.showApp();
             } else {
                 this.errorMsg.textContent = data.message || "Invalid username or password";
@@ -68,7 +68,7 @@ class LoginManager {
         e.preventDefault(); // Stop the page from reloading on form submit
 
         const username = this.signupUsernameInput.value.trim();
-        const password = this.signupPasswordInput.value.trim();
+        const password = this.signupPasswordInput.value;
 
         if (username === "" || password === "") {
             alert("Please enter a username and password");
@@ -89,7 +89,7 @@ class LoginManager {
                 
                 // Store the token and role just like a normal login
                 localStorage.setItem('token', data.token); 
-                window.currentUserRole = data.role || 'user';
+                window.currentUserRole = data.role || 'student';
                 
                 this.showApp();
             } else {
