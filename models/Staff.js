@@ -58,24 +58,34 @@ AcademicStaffSchema.methods.systemReset = function() {
 };
 
 // METHOD 5 - getPublicProfile()
+// METHOD 5 - getPublicProfile()
 AcademicStaffSchema.methods.getPublicProfile = function() {
-  if (this.privacyMode) {
+
+    const isPrivate =
+        this.privacyMode ||
+        this.currentStatus === "PrivacyMode_DoNotDisturb";
+
+    if (isPrivate) {
+
+        return {
+            _id: this._id,
+            name: this.name,
+            department: this.department,
+            currentStatus: "PrivacyMode_DoNotDisturb",
+            location: "Hidden"
+        };
+
+    }
+
     return {
-      _id: this._id,
-      name: this.name,
-      department: this.department,
-      currentStatus: "PrivacyMode_DoNotDisturb",
-      location: "Hidden",
+        _id: this._id,
+        name: this.name,
+        department: this.department,
+        currentStatus: this.currentStatus,
+        location: this.location,
+        confidenceScore: this.confidenceScore
     };
-  }
-  return {
-    _id: this._id,
-    name: this.name,
-    department: this.department,
-    currentStatus: this.currentStatus,
-    location: this.location,
-    confidenceScore: this.confidenceScore,
-  };
+
 };
 
 

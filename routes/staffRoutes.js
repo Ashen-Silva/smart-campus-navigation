@@ -6,6 +6,26 @@ const router = express.Router();
 const AcademicStaff = require('../models/Staff');
 const verifyAndCheckRole = require('../middleware/auth'); // ADDED: Middleware import
 
+// Temporarily restrict staff operations to read-only access.
+// Replace this restriction with ownership and admin checks
+// once the new authentication system is implemented.
+
+router.use((req, res, next) => {
+
+    res.set('Cache-Control', 'no-store');
+
+    const allowedMethods = ['GET', 'HEAD', 'OPTIONS'];
+
+    if (allowedMethods.includes(req.method)) {
+        return next();
+    }
+
+    return res.status(403).json({
+        message: 'Staff updates are temporarily disabled.'
+    });
+
+});
+
 // ============================================================
 // ROUTE 1 — GET /api/staff (UNPROTECTED)
 // Calls: getPublicProfile() on every staff member
